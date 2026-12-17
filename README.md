@@ -42,6 +42,18 @@ A provider extends `Uiskz\Air\AirProvider` and implements `Uiskz\Air\AirProvider
 | `issueReservation()`      | Issue tickets                                                |
 | `voidReservation()`       | VOID issued tickets                                          |
 
+A provider whose API refunds tickets also implements the optional
+`Uiskz\Air\AirRefundProviderInterface`:
+
+| Method              | Purpose                                                        |
+|---------------------|----------------------------------------------------------------|
+| `calculateRefund()` | Calculate the refund of the selected tickets of a reservation  |
+| `confirmRefund()`   | Refund the tickets of a calculation the user accepted          |
+| `cancelRefund()`    | Drop a declined or expired calculation, release what was held  |
+
+An application checks `$provider instanceof AirRefundProviderInterface` and tells the user to
+refund at the supplier when it is not.
+
 ```php
 use Uiskz\Air\AirProvider;
 use Uiskz\Air\AirProviderInterface;
@@ -100,6 +112,75 @@ TYPES
 - `AirTicket` — a ticket or EMD with amounts, fees of every agency level and status
   (issued, refunded, void).
 - `AirTicketFare` — accounting line of a ticket for one operation (sale or void), signed amounts.
+
+**Refund**
+
+- `AirRefundCalculation` — refund quote of the selected tickets of a reservation: one line per
+  requested ticket, totals (paid, penalty, to refund) in one currency, `guaranteed` flag and
+  errors. `addTicket()` adds a calculated line to the totals; a failed line stays in the list
+  with its errors and is not counted. `hasErrors()` tells whether the refund can be confirmed as is.
+- `AirTicketRefund` — refund of one ticket or EMD: paid fare and taxes, used (flown) fare, airline
+  penalty, amount to refund, `guaranteed` (false when the airline answers REFUND NOT GUARANTEED)
+  and errors. Providers extend it to parse their own answer.
+
+A refund goes in two steps: the application calculates, shows the amounts to the user, keeps the
+calculation, and then confirms or cancels it. A supplier that holds something between the steps
+(an open refund in a stateful session, as Amadeus does) sets `AirRefundCalculation::$expiresAt`
+(`expiresIn()`); the application cancels the calculation when the user declines it, when it
+expires (`isExpired()`) and when it has errors. `confirmRefund()` marks the refunded lines
+(`AirTicketRefund::$refunded`, `AirRefundCalculation::refundedTickets()`) and releases what was held.
+
+Rules of `calculateRefund()`:
+
+- it is a quote: nothing changes at the supplier or in the reservation object;
+- one line per requested ticket number, in the requested order, even for a failed ticket;
+- supplier errors are returned as data: a ticket's error in its line, an error of the whole
+  request in `AirRefundCalculation::$errors`; exceptions are for programming errors only;
+- the caller checks the selection beforehand (the tickets belong to the reservation and are issued);
+- a provider that gets one amount for the whole booking (no amounts per ticket) shares it between
+  the lines, so each refunded ticket has its own amounts.
+
+`cancelRefund()` must not fail when there is nothing to release (already released, the supplier's
+session expired): the application calls it whenever it drops a calculation.
+
+```php
+use Uiskz\Air\AirRefundCalculation;
+use Uiskz\Air\AirRefundProviderInterface;
+use Uiskz\Air\AirReservation;
+use Uiskz\Air\AirTicketRefund;
+
+class MyAirlineProvider extends AirProvider implements AirProviderInterface, AirRefundProviderInterface
+{
+    public function calculateRefund(AirReservation $reservation, array $ticketNumbers): AirRefundCalculation
+    {
+        $calculation = new AirRefundCalculation();
+        $calculation->reservationId = $reservation->id;
+        foreach ($ticketNumbers as $number) {
+            $line = new AirTicketRefund();
+            $line->number = $number;
+            // ask the API; on failure: $line->errors[] = $message;
+            $calculation->addTicket($line);
+        }
+
+        return $calculation;
+    }
+
+    public function confirmRefund(AirReservation $reservation, AirRefundCalculation $calculation): AirRefundCalculation
+    {
+        // ask the API to refund; on success mark the lines:
+        foreach ($calculation->tickets as $line) {
+            $line->refunded = !$line->hasErrors();
+        }
+
+        return $calculation;
+    }
+
+    public function cancelRefund(AirReservation $reservation, AirRefundCalculation $calculation): void
+    {
+        // nothing held between the steps
+    }
+}
+```
 
 Models carry [swagger-php](https://github.com/zircote/swagger-php) attributes, so applications can
 include them in their OpenAPI specification.
