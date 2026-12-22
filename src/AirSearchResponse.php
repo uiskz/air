@@ -8,7 +8,7 @@ use Uiskz\Currency\ConverterInterface;
 
 class AirSearchResponse extends SearchResponse
 {
-    public function merge(SearchResponse $response, string $searchID, int $providerID, string $providerMode, string $providerName = null): void
+    public function merge(SearchResponse $response, string $searchID, int $providerID, string $providerMode, ?string $providerName = null): void
     {
         $base58 = new Base58();
         foreach ($response->options as $option) {
