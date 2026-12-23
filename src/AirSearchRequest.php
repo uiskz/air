@@ -96,8 +96,8 @@ class AirSearchRequest
 
     private function setSearchType(): void
     {
-        if (count($this->trips) == 2 && $this->trips[0]->origin !== $this->trips[1]->destination
-            && $this->trips[0]->destination == $this->trips[1]->origin) {
+        if (count($this->trips) == 2 && $this->trips[0]->origin === $this->trips[1]->destination
+            && $this->trips[0]->destination === $this->trips[1]->origin) {
             $this->searchType = self::SEARCH_TYPE_ROUND_TRIP;
         } elseif (count($this->trips) >= 2) {
             $this->searchType = self::SEARCH_TYPE_MULTI_DIRECTIONAL;
