@@ -42,6 +42,12 @@ class AirSearchRequest
      */
     public array $trips = [];
 
+    /**
+     * @var int[] Providers to search at a remote system that is itself a supplier (another atom-api instance), by
+     * their ids there; empty for all of them. Suppliers without providers of their own ignore it
+     */
+    public array $originalProviders = [];
+
     public bool $onlyRefundable = false;
 
     public string $routeType = self::TYPE_DOMESTIC;
@@ -68,6 +74,34 @@ class AirSearchRequest
         if (isset($data['childrenAges'])) {
             $this->childrenAges = $data['childrenAges'];
         }
+        $this->originalProviders = self::parseProviderIDs($data['originalProviders'] ?? null);
+    }
+
+    /**
+     * @return int[] Unique positive ids; empty when $ids is not a list
+     */
+    protected static function parseProviderIDs(mixed $ids): array
+    {
+        if (!is_array($ids)) {
+            return [];
+        }
+
+        return array_values(array_unique(array_filter(
+            array_map('intval', $ids),
+            static fn (int $id): bool => $id > 0
+        )));
+    }
+
+    /**
+     * Part of a search key for the original providers, whatever their order; empty when there are none, so that
+     * a search limited by them does not share its cached result with others.
+     */
+    protected function originalProvidersKey(): string
+    {
+        $ids = $this->originalProviders;
+        sort($ids);
+
+        return $ids === [] ? '' : '&op' . implode('_', $ids);
     }
 
     protected function setClass(string $class): void
@@ -120,6 +154,6 @@ class AirSearchRequest
         }
 
         return implode(';', $tripsData) . '&' . $this->adults . '_' . $this->children . '_' . $this->infants
-            . '&' . $this->class;
+            . '&' . $this->class . $this->originalProvidersKey();
     }
 }
