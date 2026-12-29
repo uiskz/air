@@ -54,6 +54,17 @@ A provider whose API refunds tickets also implements the optional
 An application checks `$provider instanceof AirRefundProviderInterface` and tells the user to
 refund at the supplier when it is not.
 
+A provider whose API exchanges tickets also implements the optional
+`Uiskz\Air\AirExchangeProviderInterface`:
+
+| Method            | Purpose                                                                       |
+|-------------------|-------------------------------------------------------------------------------|
+| `checkExchange()` | Check whether the tickets may be exchanged and what may be changed in them    |
+| `searchExchange()`| Search flights the tickets may be exchanged to                                |
+| `calculateExchange()` | Calculate the exchange to a found option, nothing changes yet            |
+| `confirmExchange()` | Exchange the tickets by the calculation                                     |
+| `cancelExchange()` | Drop the calculation, the reservation stays as it is                          |
+
 ```php
 use Uiskz\Air\AirProvider;
 use Uiskz\Air\AirProviderInterface;
@@ -181,6 +192,24 @@ class MyAirlineProvider extends AirProvider implements AirProviderInterface, Air
     }
 }
 ```
+
+**Exchange**
+
+- `AirExchangeEligibility` — what may be changed in the tickets of a reservation: one line per requested
+  ticket, the airlines the tickets may be exchanged to and errors. `isAllowed()` tells whether every
+  ticket may be exchanged, `isPartlyAllowed()` that only some may: those are split into a reservation of
+  their own first.
+- `AirTicketExchange` — one ticket: may the dates and the route be changed, is there a penalty, the
+  supplier's refusal in `errors`.
+- `AirSegmentExchange` — the same for one flight of the ticket, when the supplier answers by flights.
+- `AirExchangeCalculation` — what the exchange costs: one `AirTicketReissue` per ticket, the total as
+  `AirExchangeAmounts` (fare and tax difference, penalty, amount to pay) and `guaranteed`: only a guaranteed
+  calculation without errors is confirmed (`canConfirm()`).
+- `AirExchangeSearchRequest` — what to search for the exchange: the tickets, the allowed airlines and the whole
+  route as `AirExchangeTrip`: new points and date of the trips to change, `keep` for those that stay.
+
+`checkExchange()` only asks: nothing changes at the supplier or in the reservation object. As in a refund,
+there is a line for every requested ticket and supplier errors are data, not exceptions.
 
 Models carry [swagger-php](https://github.com/zircote/swagger-php) attributes, so applications can
 include them in their OpenAPI specification.

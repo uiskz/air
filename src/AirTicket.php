@@ -31,6 +31,9 @@ class AirTicket
 
     const string STATUS_VOID = 'void';
 
+    /** Exchanged for another ticket */
+    const string STATUS_EXCHANGED = 'exchanged';
+
     const string OPERATION_SALE = 'sale';
 
     const string OPERATION_REFUND = 'refund';

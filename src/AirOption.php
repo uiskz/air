@@ -197,6 +197,12 @@ class AirOption
      */
     public string|null $provider = null;
 
+    /**
+     * @var AirExchangeAmounts|null What the exchange of the tickets to this option costs, for all passengers; null in
+     *                              an ordinary search
+     */
+    public ?AirExchangeAmounts $exchange = null;
+
     public function __construct()
     {
         $this->generateNewId();
